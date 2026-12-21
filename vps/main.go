@@ -1,0 +1,120 @@
+package main
+
+import (
+	"flag"
+	"io"
+	"log"
+	"net"
+	"sync"
+)
+
+var (
+	ctrlAddr   = flag.String("ctrl", ":7001", "隧道控制端口，等内网客户端连入")
+	publicAddr = flag.String("public", ":7000", "对外端口，等玩家连入")
+	token      = flag.String("token", "test-token", "认证 token")
+)
+
+// 当前注册的隧道连接（最小版：只支持一条隧道）
+var (
+	tunnelMu sync.Mutex
+	tunnel   net.Conn
+)
+
+func main() {
+	flag.Parse()
+	log.Printf("[VPS] 隧道地址=%s 对外地址=%s", *ctrlAddr, *publicAddr)
+
+	// 监听控制端口（等内网客户端）
+	clientLan, err := net.Listen("tcp", *ctrlAddr)
+	if err != nil {
+		log.Fatalf("listen ctrl: %v", err)
+	}
+
+	// 监听对外端口（等玩家）
+	player, err := net.Listen("tcp", *publicAddr)
+	if err != nil {
+		log.Fatalf("listen public: %v", err)
+	}
+
+	go acceptTunnel(clientLan)
+	acceptPublic(player)
+}
+
+// 接受内网客户端连接，做认证后登记为隧道
+func acceptTunnel(ln net.Listener) {
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			log.Printf("[vps] accept tunnel err: %v", err)
+			continue
+		}
+		go handleTunnel(conn)
+	}
+}
+
+func handleTunnel(conn net.Conn) {
+	// 认证：客户端第一行发 token
+	// buf := make([]byte, 64)
+	// n, err := conn.Read(buf)
+	// if err != nil {
+	// 	log.Printf("[vps] read token err: %v", err)
+	// 	conn.Close()
+	// 	return
+	// }
+	// got := string(buf[:n])
+	// 去掉换行
+	// for len(got) > 0 && (got[len(got)-1] == '\n' || got[len(got)-1] == '\r') {
+	// 	got = got[:len(got)-1]
+	// }
+	// if got != *token {
+	// 	log.Printf("[vps] bad token from %s (len=%d)", conn.RemoteAddr(), len(got))
+	// 	conn.Close()
+	// 	return
+	// }
+
+	tunnelMu.Lock()
+	if tunnel != nil {
+		tunnel.Close()
+	}
+	tunnel = conn
+	tunnelMu.Unlock()
+	log.Printf("[vps] tunnel registered from %s", conn.RemoteAddr())
+	<-make(chan struct{}) // 永远阻塞，保持 goroutine，直到进程退出
+}
+
+// 接受玩家连接，转发到隧道
+func acceptPublic(ln net.Listener) {
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			log.Printf("[vps] accept public err: %v", err)
+			continue
+		}
+		go handlePublic(conn)
+	}
+}
+
+func handlePublic(conn net.Conn) {
+	tunnelMu.Lock()
+	t := tunnel
+	tunnelMu.Unlock()
+	if t == nil {
+		log.Printf("[vps] no tunnel available, drop %s", conn.RemoteAddr())
+		conn.Close()
+		return
+	}
+	log.Printf("[vps] pair %s <-> tunnel %s", conn.RemoteAddr(), t.RemoteAddr())
+
+	// 双向转发
+	done := make(chan struct{}, 2)
+	go func() {
+		io.Copy(t, conn)
+		done <- struct{}{}
+	}()
+	go func() {
+		io.Copy(conn, t)
+		done <- struct{}{}
+	}()
+	<-done
+	conn.Close()
+}
