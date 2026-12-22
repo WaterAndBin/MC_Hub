@@ -5,6 +5,8 @@ import (
 	"io"
 	"log"
 	"net"
+
+	"github.com/hashicorp/yamux"
 )
 
 var (
@@ -20,13 +22,26 @@ func main() {
 	// 建立连接
 	conn := CreateConnVPS()
 
-	// 2. 发 token 认证
-	if _, err := conn.Write([]byte(*token + "\n")); err != nil {
-		log.Fatalf("send token: %v", err)
+	// 发 token 认证
+	// if _, err := conn.Write([]byte(*token + "\n")); err != nil {
+	// 	log.Fatalf("send token: %v", err)
+	// }
+
+	// 设置客户端的 Yamux 会话
+	session, err := yamux.Server(conn, nil)
+	if err != nil {
+		log.Fatalf("[客户端] 建立客户端会话失败 %v", err)
 	}
 
-	local := CreateConnMC()
-	Join2Conn(local, conn)
+	for {
+		stream, err := session.AcceptStream()
+		if err != nil {
+			log.Fatalf("[客户端] 接收服务端连接错误 %v", err)
+			return
+		}
+
+		go Join2Conn(stream)
+	}
 }
 
 // 与服务端建立连接
@@ -54,22 +69,29 @@ func CreateConnMC() net.Conn {
 }
 
 // 建立连接
-func Join2Conn(local net.Conn, remote net.Conn) {
-	log.Printf("进来了嘛？")
+func Join2Conn(stream *yamux.Stream) {
+	defer stream.Close()
+
+	local := CreateConnMC()
+	defer local.Close()
 
 	done := make(chan struct{}, 2)
+
 	go func() {
-		n, err := io.Copy(local, remote)
-		log.Printf("[client] relay→local done n=%d err=%v", n, err)
+		n, err := io.Copy(local, stream)
+		log.Printf("[client] 客户端连接用户断开连接：n=%d err=%v", n, err)
 		done <- struct{}{}
 	}()
+
 	go func() {
-		n, err := io.Copy(remote, local)
-		log.Printf("[client] local→relay done n=%d err=%v", n, err)
+		n, err := io.Copy(stream, local)
+		log.Printf("[client] 用户连接客户端断开连接：n=%d err=%v", n, err)
 		done <- struct{}{}
 	}()
-	<-done        // 等任一方结束
-	local.Close() // 显式关两端，打断另一方
-	remote.Close()
-	<-done // 等另一方退出，避免 goroutine 泄漏
+
+	<-done
+	stream.Close()
+
+	<-done
+	log.Printf("[client] 客户端已断开连接")
 }

@@ -6,6 +6,8 @@ import (
 	"log"
 	"net"
 	"sync"
+
+	"github.com/hashicorp/yamux"
 )
 
 var (
@@ -17,12 +19,12 @@ var (
 // 当前注册的隧道连接（最小版：只支持一条隧道）
 var (
 	tunnelMu sync.Mutex
-	tunnel   net.Conn
+	session  *yamux.Session
 )
 
 func main() {
 	flag.Parse()
-	log.Printf("[VPS] 隧道地址=%s 对外地址=%s", *ctrlAddr, *publicAddr)
+	log.Printf("[hub] 隧道地址=%s 对外地址=%s", *ctrlAddr, *publicAddr)
 
 	// 监听控制端口（等内网客户端）
 	clientLan, err := net.Listen("tcp", *ctrlAddr)
@@ -37,7 +39,7 @@ func main() {
 	}
 
 	go acceptTunnel(clientLan)
-	acceptPublic(player)
+	acceptPlayer(player)
 }
 
 // 接受内网客户端连接，做认证后登记为隧道
@@ -45,7 +47,7 @@ func acceptTunnel(ln net.Listener) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
-			log.Printf("[vps] accept tunnel err: %v", err)
+			log.Printf("[hub] 与内网客户端建立失败: %v", err)
 			continue
 		}
 		go handleTunnel(conn)
@@ -57,64 +59,97 @@ func handleTunnel(conn net.Conn) {
 	// buf := make([]byte, 64)
 	// n, err := conn.Read(buf)
 	// if err != nil {
-	// 	log.Printf("[vps] read token err: %v", err)
+	// 	log.Printf("[hub] read token err: %v", err)
 	// 	conn.Close()
 	// 	return
 	// }
 	// got := string(buf[:n])
-	// 去掉换行
+	// // 去掉换行
 	// for len(got) > 0 && (got[len(got)-1] == '\n' || got[len(got)-1] == '\r') {
 	// 	got = got[:len(got)-1]
 	// }
 	// if got != *token {
-	// 	log.Printf("[vps] bad token from %s (len=%d)", conn.RemoteAddr(), len(got))
+	// 	log.Printf("[hub] bad token from %s (len=%d)", conn.RemoteAddr(), len(got))
 	// 	conn.Close()
 	// 	return
 	// }
 
+	// 建立 yamux session
 	tunnelMu.Lock()
-	if tunnel != nil {
-		tunnel.Close()
+	sessClient, err := yamux.Client(conn, nil)
+	if err != nil {
+		log.Printf("[hub] 建立 yamux session 失败: %v", err)
+		conn.Close()
+		tunnelMu.Unlock()
+		return
 	}
-	tunnel = conn
+	if session != nil {
+		session.Close()
+	}
+	session = sessClient
 	tunnelMu.Unlock()
-	log.Printf("[vps] tunnel registered from %s", conn.RemoteAddr())
-	<-make(chan struct{}) // 永远阻塞，保持 goroutine，直到进程退出
+	log.Printf("[hub] 隧道注册成功 (yamux session) %s", conn.RemoteAddr())
+
+	// 隧道关闭
+	<-sessClient.CloseChan()
+
+	log.Printf("[hub] 隧道断开连接 %s", conn.RemoteAddr())
+	tunnelMu.Lock()
+	if session == sessClient { // 清自己的隧道
+		session = nil
+	}
+	tunnelMu.Unlock()
 }
 
 // 接受玩家连接，转发到隧道
-func acceptPublic(ln net.Listener) {
+func acceptPlayer(player net.Listener) {
 	for {
-		conn, err := ln.Accept()
+		conn, err := player.Accept()
+
 		if err != nil {
-			log.Printf("[vps] accept public err: %v", err)
+			log.Printf("[hub] 玩家连接错误err: %v", err)
 			continue
 		}
-		go handlePublic(conn)
+
+		go handlePlayer(conn)
 	}
 }
 
-func handlePublic(conn net.Conn) {
+// 处理玩家数据情况
+func handlePlayer(player net.Conn) {
 	tunnelMu.Lock()
-	t := tunnel
+	t := session
 	tunnelMu.Unlock()
+
 	if t == nil {
-		log.Printf("[vps] no tunnel available, drop %s", conn.RemoteAddr())
-		conn.Close()
+		log.Printf("[hub] 暂无可用隧道,玩家IP: %s", player.RemoteAddr())
+		player.Close()
 		return
 	}
-	log.Printf("[vps] pair %s <-> tunnel %s", conn.RemoteAddr(), t.RemoteAddr())
+
+	stream, err := t.OpenStream()
+	if err != nil {
+		log.Printf("[hub] 打开隧道流失败: %v", err)
+		player.Close()
+		return
+	}
+	log.Printf("[hub] 接入隧道: 玩家IP: %s <-> 隧道IP: %s", player.RemoteAddr(), t.RemoteAddr())
 
 	// 双向转发
 	done := make(chan struct{}, 2)
 	go func() {
-		io.Copy(t, conn)
+		io.Copy(stream, player)
 		done <- struct{}{}
 	}()
 	go func() {
-		io.Copy(conn, t)
+		io.Copy(player, stream)
 		done <- struct{}{}
 	}()
+
 	<-done
-	conn.Close()
+	stream.Close()
+	player.Close()
+
+	<-done
+	log.Printf("[hub] 玩家已断开连接,玩家IP: %s", player.RemoteAddr())
 }
