@@ -1,0 +1,14 @@
+Hub:
+  # 隧道控制端口，等内网客户端连入
+  TunnelAddr: ":7001"
+  # 对外端口，等玩家连入
+  PublicAddr: ":7000"
+  # 认证token，客户端连入时需要携带
+  Token: "test-token"
+Client:
+  # 连接中转站地址
+  HubAddr: "127.0.0.1:7001"
+  # 目标MC的地址
+  TargetMC: "127.0.0.1:25565"
+  # 认证token，客户端连入时需要携带
+  Token: "test-token"

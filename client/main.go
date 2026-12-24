@@ -1,7 +1,7 @@
 package main
 
 import (
-	"flag"
+	"go-test/config"
 	"io"
 	"log"
 	"net"
@@ -9,18 +9,15 @@ import (
 	"github.com/hashicorp/yamux"
 )
 
-var (
-	relayAddr = flag.String("relay", "127.0.0.1:7001", "relay 控制端口地址")
-	token     = flag.String("token", "test-token", "认证 token")
-	target    = flag.String("target", "127.0.0.1:25565", "本地 MC 服务地址")
-)
-
 func main() {
-	flag.Parse()
-	log.Printf("[客户端] 当前客户地址=%s 目标地址=%s", *relayAddr, *target)
+	if err := config.Load("config/config.yaml"); err != nil {
+		log.Fatalf("[客户端] 加载配置失败: %v", err)
+	}
+
+	log.Printf("[客户端] 连接中转站=%s 目标地址=%s", config.Cfg.Client.HubAddr, config.Cfg.Client.TargetMC)
 
 	// 建立连接
-	conn := CreateConnVPS()
+	hub := CreateConnHub()
 
 	// 发 token 认证
 	// if _, err := conn.Write([]byte(*token + "\n")); err != nil {
@@ -28,7 +25,7 @@ func main() {
 	// }
 
 	// 设置客户端的 Yamux 会话
-	session, err := yamux.Server(conn, nil)
+	session, err := yamux.Server(hub, nil)
 	if err != nil {
 		log.Fatalf("[客户端] 建立客户端会话失败 %v", err)
 	}
@@ -44,21 +41,21 @@ func main() {
 	}
 }
 
-// 与服务端建立连接
-func CreateConnVPS() net.Conn {
-	tcpListener, err := net.Dial("tcp", *relayAddr)
+// 与中转站建立连接
+func CreateConnHub() net.Conn {
+	tcpListener, err := net.Dial("tcp", config.Cfg.Client.HubAddr)
 
 	if err != nil {
-		log.Fatalf("[客户端] 与服务端建立连接错误 %v", err)
+		log.Fatalf("[客户端] 与中转站建立连接错误 %v", err)
 	}
 
-	log.Printf("[客户端] 与服务端建立连接成功 %v", tcpListener.RemoteAddr())
+	log.Printf("[客户端] 与中转站建立连接成功 %v", tcpListener.RemoteAddr())
 	return tcpListener
 }
 
 // 连接本地MC服务器
 func CreateConnMC() net.Conn {
-	local, err := net.Dial("tcp", *target)
+	local, err := net.Dial("tcp", config.Cfg.Client.TargetMC)
 
 	if err != nil {
 		log.Fatalf("[客户端] 连接本地MC服务器错误 %v", err)

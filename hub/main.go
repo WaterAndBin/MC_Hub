@@ -1,19 +1,13 @@
 package main
 
 import (
-	"flag"
+	"go-test/config"
 	"io"
 	"log"
 	"net"
 	"sync"
 
 	"github.com/hashicorp/yamux"
-)
-
-var (
-	ctrlAddr   = flag.String("ctrl", ":7001", "隧道控制端口，等内网客户端连入")
-	publicAddr = flag.String("public", ":7000", "对外端口，等玩家连入")
-	token      = flag.String("token", "test-token", "认证 token")
 )
 
 // 当前注册的隧道连接（最小版：只支持一条隧道）
@@ -23,17 +17,20 @@ var (
 )
 
 func main() {
-	flag.Parse()
-	log.Printf("[hub] 隧道地址=%s 对外地址=%s", *ctrlAddr, *publicAddr)
+	if err := config.Load("config/config.yaml"); err != nil {
+		log.Fatalf("[hub] 加载配置失败: %v", err)
+	}
+
+	log.Printf("[hub] 隧道端口=%s 对外端口=%s", config.Cfg.Hub.TunnelAddr, config.Cfg.Hub.PublicAddr)
 
 	// 监听控制端口（等内网客户端）
-	clientLan, err := net.Listen("tcp", *ctrlAddr)
+	clientLan, err := net.Listen("tcp", config.Cfg.Hub.TunnelAddr)
 	if err != nil {
 		log.Fatalf("listen ctrl: %v", err)
 	}
 
 	// 监听对外端口（等玩家）
-	player, err := net.Listen("tcp", *publicAddr)
+	player, err := net.Listen("tcp", config.Cfg.Hub.PublicAddr)
 	if err != nil {
 		log.Fatalf("listen public: %v", err)
 	}
