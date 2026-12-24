@@ -12,3 +12,6 @@ Client:
   TargetMC: "127.0.0.1:25565"
   # 认证token，客户端连入时需要携带
   Token: "test-token"
+Authentication:
+  # 是否启用认证
+  Enable: true
