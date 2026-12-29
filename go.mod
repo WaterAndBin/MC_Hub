@@ -1,4 +1,4 @@
-module go-test
+module MC_Hub
 
 go 1.27.1
 

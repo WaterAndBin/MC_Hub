@@ -10,12 +10,15 @@ type HubConfig struct {
 	TunnelAddr string `mapstructure:"TunnelAddr"`
 	PublicAddr string `mapstructure:"PublicAddr"`
 	Token      string `mapstructure:"Token"`
+	TLSCert    string `mapstructure:"TLSCert"`
+	TLSKey     string `mapstructure:"TLSKey"`
 }
 
 type ClientConfig struct {
 	HubAddr  string `mapstructure:"HubAddr"`
 	TargetMC string `mapstructure:"TargetMC"`
 	Token    string `mapstructure:"Token"`
+	TLSCert  string `mapstructure:"TLSCert"`
 }
 
 type Config struct {
