@@ -15,10 +15,11 @@ type HubConfig struct {
 }
 
 type ClientConfig struct {
-	HubAddr  string `mapstructure:"HubAddr"`
-	TargetMC string `mapstructure:"TargetMC"`
-	Token    string `mapstructure:"Token"`
-	TLSCert  string `mapstructure:"TLSCert"`
+	HubAddr           string `mapstructure:"HubAddr"`
+	TargetMC          string `mapstructure:"TargetMC"`
+	Token             string `mapstructure:"Token"`
+	TLSCert           string `mapstructure:"TLSCert"`
+	ReconnectInterval int    `mapstructure:"ReconnectInterval"`
 }
 
 type Config struct {

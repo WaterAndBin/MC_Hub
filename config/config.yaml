@@ -5,8 +5,8 @@ Hub:
   PublicAddr: ":7000"
   # 认证token
   Token: "test-token"
-  TLSCert: "config/server.crt"
   # 需要TLS证书和私钥
+  TLSCert: "config/server.crt"
   TLSKey:  "config/server.key"
 Client:
   # 连接中转站地址
@@ -17,6 +17,8 @@ Client:
   Token: "test-token"
   # 证书存放位置
   TLSCert: "config/server.crt"
+  # 心跳重连间隔
+  ReconnectInterval: 5  
 Authentication:
   # 是否启用认证
   Enable: true

@@ -4,6 +4,7 @@ import (
 	"MC_Hub/config"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -14,8 +15,31 @@ import (
 )
 
 func StartConnect() {
+	reconnect := config.Cfg.Client.ReconnectInterval
+
+	if reconnect <= 0 {
+		reconnect = 5
+		log.Printf("[客户端] 重连间隔设置小于或等于0秒，已重新设置为5秒")
+	}
+
+	log.Printf("[客户端] 重连间隔设置时间为 %d 秒", reconnect)
+
+	for {
+		if err := CreateConnect(); err != nil {
+			log.Printf("[客户端] 连接断开，%d 秒后重连: %v", reconnect, err)
+			time.Sleep(time.Duration(reconnect) * time.Second)
+			continue
+		}
+	}
+}
+
+func CreateConnect() error {
 	// 建立连接
-	hub := CreateConnHub()
+	hub, err := CreateConnHub()
+
+	if err != nil {
+		return fmt.Errorf("建立连接失败: %v", err)
+	}
 
 	// 发 token 认证
 	if _, err := hub.Write([]byte(config.Cfg.Client.Token + "\n")); err != nil {
@@ -42,8 +66,7 @@ func StartConnect() {
 	for {
 		stream, err := session.AcceptStream()
 		if err != nil {
-			log.Fatalf("[客户端] 接收服务端连接错误 %v", err)
-			return
+			return fmt.Errorf("接收服务端连接错误: %v", err)
 		}
 
 		go Join2Conn(stream)
@@ -51,7 +74,7 @@ func StartConnect() {
 }
 
 // 与中转站建立连接
-func CreateConnHub() net.Conn {
+func CreateConnHub() (net.Conn, error) {
 	cert, err := os.ReadFile(config.Cfg.Client.TLSCert)
 	// 读取证书
 	if err == nil {
@@ -73,23 +96,22 @@ func CreateConnHub() net.Conn {
 
 			if err == nil {
 				log.Printf("[客户端] 与中转站建立连接成功(TLS) %v", conn.RemoteAddr())
-				return conn
+				return conn, nil
 			}
 
-			log.Fatalf("[客户端] TLS 连接失败，回退明文: %v", err)
+			return nil, fmt.Errorf("TLS 连接失败 %v", err)
 		}
 	}
 
-	log.Fatalf("[客户端] 加载 TLS 证书失败，无法建立连接 %v", err)
-
-	return nil
+	return nil, fmt.Errorf("加载 TLS 证书失败，无法建立连接: %v", err)
 }
 
 // 连接本地MC服务器
-func CreateConnMC() net.Conn {
+func CreateConnMC(stream *yamux.Stream) net.Conn {
 	local, err := net.Dial("tcp", config.Cfg.Client.TargetMC)
 
 	if err != nil {
+		stream.Close()
 		log.Fatalf("[客户端] 连接本地MC服务器错误 %v", err)
 	}
 
@@ -101,7 +123,7 @@ func CreateConnMC() net.Conn {
 func Join2Conn(stream *yamux.Stream) {
 	defer stream.Close()
 
-	local := CreateConnMC()
+	local := CreateConnMC(stream)
 	defer local.Close()
 
 	done := make(chan struct{}, 2)
