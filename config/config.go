@@ -22,9 +22,20 @@ type ClientConfig struct {
 	ReconnectInterval int    `mapstructure:"ReconnectInterval"`
 }
 
+type FeishuConfig struct {
+	AppId     string `mapstructure:"AppId"`
+	AppSecret string `mapstructure:"AppSecret"`
+	ReceiveId string `mapstructure:"ReceiveId"`
+}
+
+type MessageConfig struct {
+	Feishu FeishuConfig `mapstructure:"Feishu"`
+}
+
 type Config struct {
-	Hub    HubConfig    `mapstructure:"Hub"`
-	Client ClientConfig `mapstructure:"Client"`
+	Hub     HubConfig     `mapstructure:"Hub"`
+	Client  ClientConfig  `mapstructure:"Client"`
+	Message MessageConfig `mapstructure:"Message"`
 }
 
 // 全局配置

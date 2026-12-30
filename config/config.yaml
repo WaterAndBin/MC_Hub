@@ -7,7 +7,7 @@ Hub:
   Token: "test-token"
   # 需要TLS证书和私钥
   TLSCert: "config/server.crt"
-  TLSKey:  "config/server.key"
+  TLSKey: "config/server.key"
 Client:
   # 连接中转站地址
   HubAddr: "127.0.0.1:7001"
@@ -18,7 +18,11 @@ Client:
   # 证书存放位置
   TLSCert: "config/server.crt"
   # 心跳重连间隔
-  ReconnectInterval: 5  
-Authentication:
-  # 是否启用认证
-  Enable: true
+  ReconnectInterval: 5
+Message:
+  # 机器人配置
+  Feishu:
+    AppID: "xxx"
+    AppSecret: "123"
+    # 接收消息的群组ID
+    ReceiveId: "455"
