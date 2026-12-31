@@ -22,7 +22,9 @@ Client:
 Message:
   # 机器人配置
   Feishu:
+    # 是否开启发送
+    IsSend: true
     AppID: "xxx"
-    AppSecret: "123"
+    AppSecret: "xxx"
     # 接收消息的群组ID
-    ReceiveId: "455"
+    ReceiveId: "xxx"

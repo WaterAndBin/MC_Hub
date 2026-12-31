@@ -1,19 +1,18 @@
-package main
+package robot
 
 import (
 	"MC_Hub/config"
 	feishu "MC_Hub/message/server"
-	"log"
 )
 
-func main() {
-	if err := config.Load("config/config.yaml"); err != nil {
-		log.Fatalf("[message] 加载配置失败: %v", err)
+func FeishuSendWarning(title string, content string) {
+	if config.Cfg.Message.Feishu.IsSend {
+		feishu.NewCard().SetTitle(title).SetContent(content).SendWarning()
 	}
-
-	feishu.SendFeishuMessage("{\"text\":\"test content\"}")
 }
 
-func FeishuSend() {
-	feishu.SendFeishuMessage("{\"text\":\"test content\"}")
+func FeishuSendSuccess(title string, content string) {
+	if config.Cfg.Message.Feishu.IsSend {
+		feishu.NewCard().SetTitle(title).SetContent(content).SendSuccess()
+	}
 }

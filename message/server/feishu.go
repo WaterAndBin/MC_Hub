@@ -9,13 +9,36 @@ import (
 	"github.com/imroc/req/v3"
 )
 
-func SendFeishuMessage(content string) {
-	token := getFeishuToken()
-	if token == nil {
+type Card struct {
+	cardBuilder *card.CardBuilder
+}
+
+func NewCard() *Card {
+	return &Card{cardBuilder: card.NewCard()}
+}
+
+func (c *Card) SetTitle(title string) *Card {
+	c.cardBuilder.SetTitle(title)
+	return c
+}
+
+func (c *Card) SetContent(content string) *Card {
+	c.cardBuilder.SetContent(content)
+	return c
+}
+
+func (c *Card) SendWarning() {
+	if !config.Cfg.Message.Feishu.IsSend {
 		return
 	}
+	SendFeishuCardMessage(c.cardBuilder.BuildWarning())
+}
 
-	SendFeishuCardMessage(token, content)
+func (c *Card) SendSuccess() {
+	if !config.Cfg.Message.Feishu.IsSend {
+		return
+	}
+	SendFeishuCardMessage(c.cardBuilder.BuildSuccess())
 }
 
 func getFeishuToken() *string {
@@ -50,8 +73,13 @@ func getFeishuToken() *string {
 	return &result.TenantAccessToken
 }
 
-func SendFeishuCardMessage(token *string, content string) {
-	client := req.C().DevMode()
+func SendFeishuCardMessage(content string) {
+	token := getFeishuToken()
+	if token == nil {
+		return
+	}
+
+	client := req.C() // .DevMode()
 
 	var result types.MessageRes
 	var errResult types.MessageErrorRes
@@ -61,7 +89,7 @@ func SendFeishuCardMessage(token *string, content string) {
 		SetBody(types.MessageReq{
 			ReceiveId: config.Cfg.Message.Feishu.ReceiveId,
 			MsgType:   "interactive",
-			Content:   card.BuildWarning("测试", "123123"),
+			Content:   content,
 		}).
 		SetHeader("Authorization", "Bearer "+*token).
 		SetSuccessResult(&result).
@@ -69,7 +97,7 @@ func SendFeishuCardMessage(token *string, content string) {
 		Post("https://open.feishu.cn/open-apis/im/v1/messages")
 
 	if err != nil {
-		log.Printf("[message] 飞书登录失败")
+		log.Printf("[message] 飞书发送信息失败")
 		return
 	}
 

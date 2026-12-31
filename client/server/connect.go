@@ -2,6 +2,7 @@ package connect
 
 import (
 	"MC_Hub/config"
+	robot "MC_Hub/message"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -12,7 +13,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/yamux"
+	"github.com/patrickmn/go-cache"
 )
+
+var warningCache = cache.New(15*time.Minute, time.Minute)
 
 func StartConnect() {
 	reconnect := config.Cfg.Client.ReconnectInterval
@@ -27,6 +31,12 @@ func StartConnect() {
 	for {
 		if err := CreateConnect(); err != nil {
 			log.Printf("[客户端] 连接断开，%d 秒后重连: %v", reconnect, err)
+
+			if _, found := warningCache.Get("client:disconnect"); !found {
+				warningCache.Set("client:disconnect", true, cache.DefaultExpiration)
+				robot.FeishuSendWarning("客户端断开！", err.Error()+"\n15分钟后重新发送通知")
+			}
+
 			time.Sleep(time.Duration(reconnect) * time.Second)
 			continue
 		}
@@ -56,6 +66,11 @@ func CreateConnect() error {
 	hub.SetReadDeadline(time.Time{})
 
 	log.Printf("[客户端] 认证通过，开始建立 yamux 会话")
+
+	if _, found := warningCache.Get("client:disconnect"); found {
+		warningCache.Delete("client:disconnect")
+		robot.FeishuSendSuccess("客户端已重新连接！", "客户端重连成功")
+	}
 
 	// 设置客户端的 Yamux 会话
 	session, err := yamux.Server(hub, nil)

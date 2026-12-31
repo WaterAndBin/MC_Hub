@@ -23,6 +23,7 @@ type ClientConfig struct {
 }
 
 type FeishuConfig struct {
+	IsSend    bool   `mapstructure:"IsSend"`
 	AppId     string `mapstructure:"AppId"`
 	AppSecret string `mapstructure:"AppSecret"`
 	ReceiveId string `mapstructure:"ReceiveId"`
