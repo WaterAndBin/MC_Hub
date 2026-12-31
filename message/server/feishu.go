@@ -27,18 +27,18 @@ func (c *Card) SetContent(content string) *Card {
 	return c
 }
 
-func (c *Card) SendWarning() {
+func (c *Card) SendWarning(receiveId string) {
 	if !config.Cfg.Message.Feishu.IsSend {
 		return
 	}
-	SendFeishuCardMessage(c.cardBuilder.BuildWarning())
+	SendFeishuCardMessage(receiveId, c.cardBuilder.BuildWarning())
 }
 
-func (c *Card) SendSuccess() {
+func (c *Card) SendSuccess(receiveId string) {
 	if !config.Cfg.Message.Feishu.IsSend {
 		return
 	}
-	SendFeishuCardMessage(c.cardBuilder.BuildSuccess())
+	SendFeishuCardMessage(receiveId, c.cardBuilder.BuildSuccess())
 }
 
 func getFeishuToken() *string {
@@ -73,7 +73,7 @@ func getFeishuToken() *string {
 	return &result.TenantAccessToken
 }
 
-func SendFeishuCardMessage(content string) {
+func SendFeishuCardMessage(receiveId string, content string) {
 	token := getFeishuToken()
 	if token == nil {
 		return
@@ -87,7 +87,7 @@ func SendFeishuCardMessage(content string) {
 	resp, err := client.R().
 		SetQueryParam("receive_id_type", "chat_id").
 		SetBody(types.MessageReq{
-			ReceiveId: config.Cfg.Message.Feishu.ReceiveId,
+			ReceiveId: receiveId,
 			MsgType:   "interactive",
 			Content:   content,
 		}).

@@ -5,14 +5,14 @@ import (
 	feishu "MC_Hub/message/server"
 )
 
-func FeishuSendWarning(title string, content string) {
+func FeishuSendWarning(receiveId string, title string, content string) {
 	if config.Cfg.Message.Feishu.IsSend {
-		feishu.NewCard().SetTitle(title).SetContent(content).SendWarning()
+		feishu.NewCard().SetTitle(title).SetContent(content).SendWarning(receiveId)
 	}
 }
 
-func FeishuSendSuccess(title string, content string) {
+func FeishuSendSuccess(receiveId string, title string, content string) {
 	if config.Cfg.Message.Feishu.IsSend {
-		feishu.NewCard().SetTitle(title).SetContent(content).SendSuccess()
+		feishu.NewCard().SetTitle(title).SetContent(content).SendSuccess(receiveId)
 	}
 }

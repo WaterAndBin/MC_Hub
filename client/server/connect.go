@@ -32,9 +32,10 @@ func StartConnect() {
 		if err := CreateConnect(); err != nil {
 			log.Printf("[客户端] 连接断开，%d 秒后重连: %v", reconnect, err)
 
+			// 读取缓存，发送通知
 			if _, found := warningCache.Get("client:disconnect"); !found {
 				warningCache.Set("client:disconnect", true, cache.DefaultExpiration)
-				robot.FeishuSendWarning("客户端断开！", err.Error()+"\n15分钟后重新发送通知")
+				robot.FeishuSendWarning(config.Cfg.Hub.Message.Feishu.ReceiveId, "客户端断开！", err.Error()+"\n15分钟后重新发送通知")
 			}
 
 			time.Sleep(time.Duration(reconnect) * time.Second)
@@ -69,7 +70,7 @@ func CreateConnect() error {
 
 	if _, found := warningCache.Get("client:disconnect"); found {
 		warningCache.Delete("client:disconnect")
-		robot.FeishuSendSuccess("客户端已重新连接！", "客户端重连成功")
+		robot.FeishuSendSuccess(config.Cfg.Hub.Message.Feishu.ReceiveId, "客户端已重新连接！", "客户端重连成功")
 	}
 
 	// 设置客户端的 Yamux 会话

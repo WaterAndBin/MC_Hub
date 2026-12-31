@@ -8,6 +8,10 @@ Hub:
   # 需要TLS证书和私钥
   TLSCert: "config/server.crt"
   TLSKey: "config/server.key"
+  Message:
+    Feishu:
+      # 接收消息的群组ID
+      ReceiveId: "xxx"
 Client:
   # 连接中转站地址
   HubAddr: "127.0.0.1:7001"
@@ -19,6 +23,8 @@ Client:
   TLSCert: "config/server.crt"
   # 心跳重连间隔
   ReconnectInterval: 5
+  # 隧道最大人数
+  MaxPlayer: 5
 Message:
   # 机器人配置
   Feishu:
@@ -26,5 +32,3 @@ Message:
     IsSend: true
     AppID: "xxx"
     AppSecret: "xxx"
-    # 接收消息的群组ID
-    ReceiveId: "xxx"

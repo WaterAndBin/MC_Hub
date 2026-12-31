@@ -7,11 +7,12 @@ import (
 )
 
 type HubConfig struct {
-	TunnelAddr string `mapstructure:"TunnelAddr"`
-	PublicAddr string `mapstructure:"PublicAddr"`
-	Token      string `mapstructure:"Token"`
-	TLSCert    string `mapstructure:"TLSCert"`
-	TLSKey     string `mapstructure:"TLSKey"`
+	TunnelAddr string               `mapstructure:"TunnelAddr"`
+	PublicAddr string               `mapstructure:"PublicAddr"`
+	Token      string               `mapstructure:"Token"`
+	TLSCert    string               `mapstructure:"TLSCert"`
+	TLSKey     string               `mapstructure:"TLSKey"`
+	Message    ServiceMessageConfig `mapstructure:"Message"`
 }
 
 type ClientConfig struct {
@@ -26,7 +27,6 @@ type FeishuConfig struct {
 	IsSend    bool   `mapstructure:"IsSend"`
 	AppId     string `mapstructure:"AppId"`
 	AppSecret string `mapstructure:"AppSecret"`
-	ReceiveId string `mapstructure:"ReceiveId"`
 }
 
 type MessageConfig struct {
@@ -37,6 +37,14 @@ type Config struct {
 	Hub     HubConfig     `mapstructure:"Hub"`
 	Client  ClientConfig  `mapstructure:"Client"`
 	Message MessageConfig `mapstructure:"Message"`
+}
+
+type FeishuReceiveConfig struct {
+	ReceiveId string `mapstructure:"ReceiveId"`
+}
+
+type ServiceMessageConfig struct {
+	Feishu FeishuReceiveConfig `mapstructure:"Feishu"`
 }
 
 // 全局配置
